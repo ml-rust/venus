@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use notify_debouncer_mini::{DebounceEventResult, new_debouncer, notify::RecursiveMode};
+use notify_debouncer_mini::{
+    DebounceEventResult, DebouncedEventBatch, new_debouncer, notify::RecursiveMode,
+};
 use tokio::sync::mpsc;
 
 use crate::error::{ServerError, ServerResult};
@@ -54,8 +56,8 @@ impl FileWatcher {
 
         let mut debouncer = new_debouncer(
             Duration::from_millis(200),
-            move |result: DebounceEventResult| {
-                if let Ok(events) = result {
+            move |result: DebounceEventResult| match result {
+                Ok(DebouncedEventBatch::Events(events)) => {
                     for event in events {
                         let event_path = &event.path;
 
@@ -85,6 +87,18 @@ impl FileWatcher {
                         let _ = tx.send(file_event);
                     }
                 }
+                Ok(DebouncedEventBatch::Rescan) => {
+                    if let Some(ref target) = target_file {
+                        let canonical_path = (**target).clone();
+                        let file_event = if canonical_path.exists() {
+                            FileEvent::Modified(canonical_path)
+                        } else {
+                            FileEvent::Removed(canonical_path)
+                        };
+                        let _ = tx.send(file_event);
+                    }
+                }
+                _ => {}
             },
         )
         .map_err(|e| ServerError::Watch(e.to_string()))?;

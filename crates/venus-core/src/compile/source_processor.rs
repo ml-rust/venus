@@ -44,6 +44,7 @@ impl NotebookSourceProcessor {
 
         File {
             shebang: file.shebang,
+            frontmatter: file.frontmatter,
             attrs: Self::filter_module_docs(file.attrs),
             items,
         }

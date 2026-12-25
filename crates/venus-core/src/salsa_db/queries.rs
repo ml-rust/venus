@@ -119,7 +119,7 @@ impl<T> QueryResult<T> {
 ///
 /// Unlike [`parse_cells`], this version reports parsing errors instead of
 /// silently returning an empty vector.
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn parse_cells_result(
     db: &dyn salsa::Database,
     source: SourceFile,
@@ -151,13 +151,13 @@ pub fn parse_cells_result(
 ///
 /// Returns an empty vector on parse errors. Use [`parse_cells_result`] if you
 /// need to distinguish between "no cells" and "parse error".
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn parse_cells(db: &dyn salsa::Database, source: SourceFile) -> Vec<CellData> {
     parse_cells_result(db, source).unwrap_or(Vec::new())
 }
 
 /// Tracked function: Get cell names for quick lookup.
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn cell_names(db: &dyn salsa::Database, source: SourceFile) -> Vec<String> {
     parse_cells(db, source)
         .iter()
@@ -192,7 +192,7 @@ fn build_graph_engine(cells: Vec<CellData>) -> Result<GraphEngine, String> {
 ///
 /// Returns a `QueryResult` with the analysis on success, or an error describing
 /// what went wrong (parse errors, missing dependencies, cycles, etc.).
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn graph_analysis_result(
     db: &dyn salsa::Database,
     source: SourceFile,
@@ -246,7 +246,7 @@ pub fn graph_analysis_result(
 ///
 /// Returns the combined execution order and parallel levels.
 /// Use [`graph_analysis_result`] if you need error details.
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn graph_analysis(
     db: &dyn salsa::Database,
     source: SourceFile,
@@ -260,7 +260,7 @@ pub fn graph_analysis(
 /// or an error describing what went wrong.
 ///
 /// This query extracts execution order from the cached [`graph_analysis_result`].
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn execution_order_result(
     db: &dyn salsa::Database,
     source: SourceFile,
@@ -278,7 +278,7 @@ pub fn execution_order_result(
 ///
 /// Use [`execution_order_result`] if you need to distinguish between
 /// "no cells" and "graph error".
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn execution_order(db: &dyn salsa::Database, source: SourceFile) -> Vec<usize> {
     graph_analysis(db, source).execution_order
 }
@@ -287,7 +287,7 @@ pub fn execution_order(db: &dyn salsa::Database, source: SourceFile) -> Vec<usiz
 ///
 /// Note: This query still builds its own graph because it needs to call
 /// `invalidated_cells()` which isn't part of the standard graph analysis.
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn invalidated_by(
     db: &dyn salsa::Database,
     source: SourceFile,
@@ -311,7 +311,7 @@ pub fn invalidated_by(
 ///
 /// Returns groups of cell indices that can be executed in parallel.
 /// This query extracts parallel levels from the cached [`graph_analysis`].
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn parallel_levels(db: &dyn salsa::Database, source: SourceFile) -> Vec<Vec<usize>> {
     graph_analysis(db, source).parallel_levels
 }
@@ -320,7 +320,7 @@ pub fn parallel_levels(db: &dyn salsa::Database, source: SourceFile) -> Vec<Vec<
 ///
 /// This hash represents all external dependencies declared in the notebook.
 /// Changes to dependencies will invalidate compiled cells.
-#[salsa::tracked]
+#[salsa::tracked(returns(copy))]
 pub fn dependency_hash(db: &dyn salsa::Database, source: SourceFile) -> u64 {
     let text = source.text(db);
 
@@ -351,7 +351,7 @@ pub fn dependency_hash(db: &dyn salsa::Database, source: SourceFile) -> u64 {
 /// - The cell's source code (via CellData from parse_cells)
 /// - The dependency hash (via dependency_hash)
 /// - The compiler settings (via CompilerSettings input)
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn compiled_cell(
     db: &dyn salsa::Database,
     source: SourceFile,
@@ -421,7 +421,7 @@ pub fn compiled_cell(
 /// Returns a list of compilation results for all cells, wrapped in `Arc` for
 /// efficient sharing across clones of the query result without deep copying
 /// the potentially large compilation results vector.
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn compile_all_cells(
     db: &dyn salsa::Database,
     source: SourceFile,
@@ -442,7 +442,7 @@ pub fn compile_all_cells(
 /// Returns the current execution status (pending, running, success, or failed)
 /// for the specified cell. This query depends on the CellOutputs input, so
 /// it will be recomputed when outputs are updated.
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn cell_output(
     db: &dyn salsa::Database,
     outputs: super::inputs::CellOutputs,
@@ -458,7 +458,7 @@ pub fn cell_output(
 /// Tracked function: Check if all cells have completed execution.
 ///
 /// Returns true if all cells have either succeeded or failed.
-#[salsa::tracked]
+#[salsa::tracked(returns(copy))]
 pub fn all_cells_executed(db: &dyn salsa::Database, outputs: super::inputs::CellOutputs) -> bool {
     let statuses = outputs.statuses(db);
     statuses.iter().all(|s| {
@@ -474,7 +474,7 @@ pub fn all_cells_executed(db: &dyn salsa::Database, outputs: super::inputs::Cell
 ///
 /// Returns the output data if the cell executed successfully,
 /// or None if pending, running, or failed.
-#[salsa::tracked]
+#[salsa::tracked(returns(clone))]
 pub fn cell_output_data(
     db: &dyn salsa::Database,
     outputs: super::inputs::CellOutputs,

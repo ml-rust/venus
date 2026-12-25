@@ -15,9 +15,11 @@ use super::conversions::ExecutionStatus;
 #[salsa::input]
 pub struct SourceFile {
     /// Path to the source file
+    #[returns(clone)]
     pub path: PathBuf,
 
     /// Content of the source file
+    #[returns(clone)]
     pub text: String,
 }
 
@@ -29,18 +31,23 @@ pub struct SourceFile {
 #[salsa::input]
 pub struct CompilerSettings {
     /// Directory for build artifacts (.venus/build/)
+    #[returns(clone)]
     pub build_dir: PathBuf,
 
     /// Directory for cached outputs (.venus/cache/)
+    #[returns(clone)]
     pub cache_dir: PathBuf,
 
     /// Path to the compiled universe library
+    #[returns(clone)]
     pub universe_path: Option<PathBuf>,
 
     /// Use Cranelift backend (fast compilation)
+    #[returns(copy)]
     pub use_cranelift: bool,
 
     /// Optimization level (0-3)
+    #[returns(copy)]
     pub opt_level: u8,
 }
 
@@ -56,9 +63,11 @@ pub struct CompilerSettings {
 pub struct CellOutputs {
     /// Execution status for each cell, indexed by cell ID.
     /// Wrapped in Arc for efficient sharing.
+    #[returns(clone)]
     pub statuses: Arc<Vec<ExecutionStatus>>,
 
     /// Version counter that increments on any change.
     /// Used for quick staleness checks.
+    #[returns(copy)]
     pub version: u64,
 }

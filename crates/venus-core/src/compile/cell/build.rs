@@ -79,11 +79,18 @@ impl CellCompiler {
             // We need the rlib for rustc compilation and cdylib for runtime
             let universe_build_dir = universe_dylib.parent().unwrap_or(universe_dylib);
             let target_release_dir = universe_build_dir.join("target").join("release");
-            let deps_dir = target_release_dir.join("deps");
+            let staged_deps_dir = universe_build_dir.join("deps");
+            let legacy_deps_dir = target_release_dir.join("deps");
 
-            // Add search paths for dependencies
+            // Add search paths for dependencies (staged flat deps dir from Cargo JSON
+            // output, plus classic target/release/deps when present).
             cmd.arg("-L").arg(&target_release_dir);
-            cmd.arg("-L").arg(&deps_dir);
+            if staged_deps_dir.is_dir() {
+                cmd.arg("-L").arg(&staged_deps_dir);
+            }
+            if legacy_deps_dir.is_dir() {
+                cmd.arg("-L").arg(&legacy_deps_dir);
+            }
 
             // Find and link the universe rlib using --extern
             let rlib_path = target_release_dir.join("libvenus_universe.rlib");
@@ -92,16 +99,24 @@ impl CellCompiler {
                     .arg(format!("venus_universe={}", rlib_path.display()));
             } else {
                 // Fallback: try to find it in deps
-                if let Ok(entries) = std::fs::read_dir(&deps_dir) {
-                    for entry in entries.flatten() {
-                        let name = entry.file_name();
-                        let name_str = name.to_string_lossy();
-                        if name_str.starts_with("libvenus_universe-") && name_str.ends_with(".rlib")
-                        {
-                            cmd.arg("--extern")
-                                .arg(format!("venus_universe={}", entry.path().display()));
-                            break;
+                for deps_dir in [&staged_deps_dir, &legacy_deps_dir] {
+                    let mut found = false;
+                    if let Ok(entries) = std::fs::read_dir(deps_dir) {
+                        for entry in entries.flatten() {
+                            let name = entry.file_name();
+                            let name_str = name.to_string_lossy();
+                            if name_str.starts_with("libvenus_universe-")
+                                && name_str.ends_with(".rlib")
+                            {
+                                cmd.arg("--extern")
+                                    .arg(format!("venus_universe={}", entry.path().display()));
+                                found = true;
+                                break;
+                            }
                         }
+                    }
+                    if found {
+                        break;
                     }
                 }
             }

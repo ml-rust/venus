@@ -77,6 +77,14 @@ fn cell_value(config: &CompilerConfig, root: &Path, expression: &str, deps_hash:
     ));
     let source = root.join("cell.rs");
     fs::write(&source, format!("extern crate venus_universe;\nuse venus_universe::*;\n#[no_mangle] pub extern \"C\" fn cell_value() -> i32 {{ {expression} }}")).unwrap();
+    let deps_dir = {
+        let staged = config.universe_build_dir().join("deps");
+        if staged.is_dir() {
+            staged
+        } else {
+            config.universe_build_dir().join("target/release/deps")
+        }
+    };
     let output = Command::new("rustc")
         .args(["--edition=2021", "--crate-type=cdylib", "--extern"])
         .arg(format!(
@@ -87,13 +95,7 @@ fn cell_value(config: &CompilerConfig, root: &Path, expression: &str, deps_hash:
                 .display()
         ))
         .arg("-L")
-        .arg(format!(
-            "dependency={}",
-            config
-                .universe_build_dir()
-                .join("target/release/deps")
-                .display()
-        ))
+        .arg(format!("dependency={}", deps_dir.display()))
         .arg(&source)
         .arg("-o")
         .arg(&cell_path)
